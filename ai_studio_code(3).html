@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patient Portal | Cinnamedic</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <style>
+        :root { --accent: #00cec9; --bg: #f5f6fa; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        .card { background: white; padding: 2rem; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); width: 100%; max-width: 400px; margin-bottom: 20px; }
+        input, select { width: 100%; padding: 12px; margin: 10px 0; border-radius: 10px; border: 1px solid #ddd; }
+        .btn { background: var(--accent); color: white; border: none; padding: 15px; width: 100%; border-radius: 10px; cursor: pointer; font-weight: bold; }
+        .status { padding: 15px; border-radius: 10px; margin-top: 15px; font-weight: bold; display: none; }
+        .waiting { background: #ffeaa7; color: #d63031; }
+        .success { background: #55efc4; color: #00b894; }
+        .serial-big { font-size: 3rem; color: var(--accent); font-weight: 800; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>Cinnamon Smart Clinic</h2>
+        <p>Book your appointment</p>
+        <div id="booking-form">
+            <input type="text" id="p-name" placeholder="Your Full Name">
+            <input type="text" id="p-phone" placeholder="Phone Number">
+            <select id="p-clinic"><option value="clinic_001">Main Bogra Chamber</option></select>
+            <button class="btn" onclick="book()">Submit Request</button>
+        </div>
+        <div id="status-box" class="status"></div>
+    </div>
+
+    <div class="card" id="live-queue-card">
+        <h3>Live Queue Status</h3>
+        <p>Currently Treating:</p>
+        <div class="serial-big" id="now-treating">--</div>
+        <hr style="margin: 10px 0; opacity: 0.2;">
+        <p>Total Patients in Line: <span id="total-waiting">0</span></p>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyB-NGIHK_xFoMFhWwREDsEhSB_0UiheFW4",
+            authDomain: "cinnamon-clinic-app.firebaseapp.com",
+            databaseURL: "https://cinnamon-clinic-app-default-rtdb.asia-southeast1.firebasedatabase.app/",
+            projectId: "cinnamon-clinic-app",
+            storageBucket: "cinnamon-clinic-app.firebasestorage.app",
+            messagingSenderId: "935991281187",
+            appId: "1:935991281187:web:03b7e889038c144f455396"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        function book() {
+            const name = document.getElementById('p-name').value;
+            const phone = document.getElementById('p-phone').value;
+            const clinicId = document.getElementById('p-clinic').value;
+            if(!name || phone.length < 11) return alert("Enter valid Name and Phone");
+
+            const ref = db.ref(`clinics/${clinicId}/appointments`).push({
+                name, phone, status: 'request', time: Date.now()
+            });
+            localStorage.setItem('my_app_id', ref.key);
+            localStorage.setItem('my_clinic_id', clinicId);
+            checkMyStatus();
+        }
+
+        function checkMyStatus() {
+            const id = localStorage.getItem('my_app_id');
+            const cid = localStorage.getItem('my_clinic_id');
+            if(!id) return;
+
+            db.ref(`clinics/${cid}/appointments/${id}`).on('value', snap => {
+                const data = snap.val();
+                const box = document.getElementById('status-box');
+                box.style.display = 'block';
+                if(data.status === 'request') {
+                    box.className = 'status waiting';
+                    box.innerText = "Waiting for approval...";
+                } else if(data.status === 'waiting') {
+                    box.className = 'status success';
+                    box.innerHTML = `Approved! <br> Your Serial: <span style="font-size:20px">#${data.serial}</span>`;
+                }
+            });
+        }
+
+        // Live Queue Update
+        db.ref('clinics/clinic_001/now_treating').on('value', snap => {
+            document.getElementById('now-treating').innerText = snap.val() ? "#" + snap.val() : "--";
+        });
+
+        checkMyStatus();
+    </script>
+</body>
+</html>
